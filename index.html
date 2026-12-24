@@ -121,6 +121,9 @@ dialog:not(#wait){width:100%!important;max-width:100%;margin:auto 0 0;border-rad
 <small>100% — исходный фон. При 0% останутся только мотивы и переходы.</small></div>
 <div id="subjects"><div class="row"><label for="pick">Главный мотив</label><output id="current"></output></div><button id="pick"></button><p id="motifInfo"></p><select id="subject"><option value="auto">Случайный выбор</option></select>
 <h3>Характер рисунка</h3><div id="templates"></div><small id="recipeExplain"></small><label for="frame" class="row">Каркас <output id="framework"></output></label><select id="frame"></select>
+<label class="row" for="crop">Кадрирование <output id="cropInfo"></output></label>
+<select id="crop"><option value="auto">Авто</option><option value="fit">В рамке</option><option value="open">Открытая композиция</option><option value="close">Крупный план</option></select>
+<small>В открытой композиции мотивы продолжаются за краем рисунка. Поля листа сохраняются.</small>
 <label id="check"><input type="checkbox" id="show"> Показать каркас</label></div><details id="tune"><summary>Тонкая настройка</summary><label class="row" for="priority">Иерархия <output id="hier"></output></label><input id="priority" type="range" min="0" max="100" step="5" value="70">
 
 
@@ -1564,7 +1567,7 @@ function showFrame(){
  g.setAttribute('viewBox','0 0 '+W+' '+W)
  let d=guide.lines.map(l=>'M'+l.map(v=>v.join(' ')).join('L')).join(' ')
  let circles=guide.plan.map((o,i)=>'<ellipse cx="'+o.x+'" cy="'+o.y+'" rx="'+o.w+'" ry="'+o.d+'" stroke-dasharray="9 7"/><circle cx="'+o.x+'" cy="'+o.y+'" r="20" fill="#ad3719" stroke="white"/><text stroke="none" fill="white" text-anchor="middle" x="'+o.x+'" y="'+(o.y+9)+'" font-size="26">'+(i+1)+'</text>').join('')
- g.innerHTML='<g transform="translate('+M+' '+M+') scale('+scale+')" fill="none" stroke="#ad3719" stroke-width="3"><path stroke="white" stroke-width="10" d="'+d+'"/><path stroke-width="5" d="'+d+'"/>'+circles+'</g>'
+ g.innerHTML='<svg x="'+M+'" y="'+M+'" width="'+(1000*scale)+'" height="'+(1000*scale)+'" viewBox="0 0 1000 1000" overflow="hidden"><g fill="none" stroke="#ad3719" stroke-width="3"><path stroke="white" stroke-width="10" d="'+d+'"/><path stroke-width="5" d="'+d+'"/>'+circles+'</g></svg>'
 }
 function backgroundRatio(){return +$('bgDensity').value/100}
 function currents(seed){
@@ -1901,11 +1904,57 @@ function backdrop(name,seed){
  contourMap(values,N,H,false)
 }
 
+// Choose a window over the entire scene, keeping the structure and threads together.
+function reframe(g,seed){
+ let state=Math.imul(seed%1000000+817,2654435761)>>>0
+ const rand=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296)
+ let type=$('crop').value
+ if(type==='auto'){let n=rand();type=n<.2?'fit':n<.8?'open':'close'}
+ $('cropInfo').textContent=$('crop').value==='auto'?({fit:'В рамке',open:'Открытая',close:'Крупный план'})[type]:''
+ if(type==='fit')return
+ g.cropped=true
+ let main=g.plan[0],close=type==='close',best=Infinity,move,zBest
+ const samples=g.plan.map(o=>o.sample.map(([a,b])=>[o.x+o.scale*(o.c*a-o.s*b-o.cx),o.y+o.scale*(o.s*a+o.c*b-o.cy)]))
+ const target=close?.26+rand()*.1:.075+rand()*.11
+ const offset=(rand()<.5?-1:1)*(65+rand()*152)
+ for(let k=0;k<64;k++){
+ let z=close?1.31+rand()*.39:1.04+rand()*.23
+ let vertical=k%2,far=k%4>=2
+ let gap=(vertical?main.d:main.w)*z*(close?.31+rand()*.46:.59+rand()*.36)
+ let edge=far?1000-gap:gap,along=clamp(500+offset+rand()*240-120,190,810)
+ let x=vertical?along:edge,y=vertical?edge:along
+ let transform=([a,b])=>[x+(a-main.x)*z,y+(b-main.y)*z]
+ let cost=0,weight=0,X=0,Y=0
+ for(let i=0;i<samples.length;i++){
+ let o=g.plan[i],visible=0,px=0,py=0
+ for(let p of samples[i]){
+ let [a,b]=transform(p)
+ if(a>=0&&b>=0&&a<=1000&&b<=1000){visible++;px+=a;py+=b}
+ }
+ let v=visible/samples[i].length
+ if(!i)cost+=abs(1-v-target)*8+max(0,.55-v)*38+(v===1?2:0)
+ else cost+=(1-v)*(i===1?1.25:.54)+(v>0&&v<.18?.8:0)
+ let mass=(o.w*o.d)**.72/samples[i].length
+ X+=px*mass;Y+=py*mass;weight+=visible*mass
+ }
+ cost+=max(0,hypot(X/weight-500,Y/weight-500)-155)*.009
+ cost+=max(0,225-hypot(x-500,y-500))*.009+abs(along-500-offset)*.0015
+ if(cost<best){best=cost;move=transform;zBest=z}
+ }
+ if(!move)return
+ g.lines=g.lines.map(l=>l.map(move))
+ const centers=g.plan.map(o=>move([o.x,o.y]))
+ g.plan.forEach((o,i)=>{[o.x,o.y]=centers[i];o.scale*=zBest;o.w*=zBest;o.d*=zBest})
+}
 function synthesis(seed){
  let recipe=[$('join').value,mode,$('blend').value,seed%1000000,$('frame').value,$('subject').value,$('priority').value,style.air,style.motion,style.asym,style.rhythm,style.kin].join()
  if(!layouts.has(recipe)){
  let raw=compose(seed)
- for(let o of raw.plan)delete o.hull
+ for(let o of raw.plan){
+ const step=Math.max(1,Math.ceil(o.hull.length/150))
+ o.sample=o.hull.filter((_,i)=>i%step===0)
+ delete o.hull
+ }
  layouts.set(recipe,raw)
  if(layouts.size>40)layouts.delete(layouts.keys().next().value)
  }
@@ -1921,8 +1970,9 @@ function synthesis(seed){
  Object.assign(o,{c,s,cx,cy,w,d,scale:o.scale*f})
  }
  
+ reframe(guide,seed)
  $('framework').textContent=frames[guide.frame]
- let field=backgroundFor(seed);$('fieldName').textContent=backgrounds[field];let cacheKey=[backgroundRatio(),$('join').value,mode,$('blend').value,seed,D,S,$('variant').value,JSON.stringify(style),$('back').value,guide.frame,$('priority').value,$('subject').value].join()
+ let field=backgroundFor(seed);$('fieldName').textContent=backgrounds[field];let cacheKey=[$('crop').value,backgroundRatio(),$('join').value,mode,$('blend').value,seed,D,S,$('variant').value,JSON.stringify(style),$('back').value,guide.frame,$('priority').value,$('subject').value].join()
  P.noiseSeed(seed%1000000);P.noiseDetail(3,.45)
  // Set the light transition around the focal group before applying textures.
  guide.tones=guide.plan.map((o,i)=>i===0?1+.33*style.contrast:i===1?.92-.08*style.contrast:.86-.26*style.contrast)
@@ -2044,7 +2094,7 @@ $('stage').onpointerdown=e=>{if(z>1){drag=[e.clientX-dx,e.clientY-dy];$('stage')
 $('stage').onpointermove=e=>{if(drag){dx=e.clientX-drag[0];dy=e.clientY-drag[1];view()}}
 $('stage').onlostpointercapture=()=>drag=null
 function labels(){$('hier').textContent=$('priority').value+' %';for(let [id,out] of [['density','dv'],['dots','tv'],['margin','mv']])$(out).textContent=$(id).value+(id==='margin'?' мм':' %')}
-const params=['contrast','air','motion','asym','rhythm','kin'],controls=['seed','variant','subject','priority','frame','back','density','dots','paper','margin','pen','blend','join','width','bgDensity',...params]
+const params=['contrast','air','motion','asym','rhythm','kin'],controls=['seed','variant','subject','priority','frame','back','density','dots','paper','margin','pen','blend','join','width','bgDensity','crop',...params]
 const layouts=new Map(),palette=()=>style;let gene,style,scene=[],live,review,busy=false,cancelled=false,notice
 const clamp=(x,a=0,b=1)=>max(a,min(b,x))
 function read(){let z={mode};for(let id of controls)z[id]=$(id).value;return z}
@@ -2112,7 +2162,8 @@ function analyze(){
  x/=total||1;y/=total||1
  let avg=total/400,sd=Math.sqrt(max(0,sq/400-avg*avg)),asym=mirror/(2*total||1),space=light/400
  let focus=count?inside/count-((total-inside)/(400-count)):0
- let loss=2.8*hypot(x-.5,y-.5)+1.4*abs(avg-.19)+max(0,edge/76-avg)*1.5
+ let drift=hypot(x-.5,y-.5)
+ let loss=(guide?.cropped?1.6*max(0,drift-.12):2.8*drift)+1.4*abs(avg-.19)+max(0,edge/76-avg)*(guide?.cropped?.35:1.5)
  if(focal){
  loss+=1.2*abs(space-($('back').value==='none'?.7:.09+.54*style.air))+.8*abs(asym-.18-style.asym*.54)
  loss+=1.6*abs(sd-.07-.155*style.contrast)+1.5*max(0,.045+.15*guide.strength-focus)+min(.32,guide.score/2000)
@@ -2317,6 +2368,7 @@ function makeFeatures(a){
 }
 function validEntry(e){
  if(!e||!e.config||!Number.isInteger(e.config.mode)||e.config.mode<0||e.config.mode>5)return false
+ if(e.config.crop===undefined)e.config.crop='fit'
  if(e.config.bgDensity===undefined)e.config.bgDensity='100'
  if(e.config.join===undefined){e.config.join='apart';e.config.width='60'}
  if(e.config.blend===undefined)e.config.blend='old'
