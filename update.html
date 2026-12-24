@@ -1,0 +1,111 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Обновление Завитка</title>
+<style>body{background:#eeeee7;color:#00393d;font:16px/1.5 system-ui;margin:10vh auto;max-width:400px;padding:24px}button,a{display:block;text-align:center;border:none;color:white;background:#00393d;border-radius:14px;padding:14px;width:100%;font:inherit;margin:18px 0;box-sizing:border-box}a{background:none;color:inherit}button:disabled{opacity:.55}img{border-radius:20px}</style>
+<body id="rescue"><img width="76" src="icons/icon-192.png" alt=""><h1>Обновление Завитка</h1>
+<p>Сохраните важные рисунки в избранное перед обновлением. Данные сайта очищать не нужно.</p>
+<p role="status" id="offlineStatus">Ищем обновление…</p>
+<button hidden id="checkUpdate">Проверить обновления</button><a href="./">Открыть Завиток</a>
+<script>
+(()=>{
+ const status=document.getElementById('offlineStatus')
+ if(!navigator.serviceWorker||!isSecureContext){status.textContent='Для обновления откройте эту страницу через HTTPS.';return}
+ const action=document.getElementById('checkUpdate')
+ const rescue=!!document.getElementById('rescue')
+ const svc=navigator.serviceWorker,baseURL=new URL('./',location.href).href
+ let reg,checking=false,applying=false,changed=false,lastCheck=0
+ const old=svc.controller
+ function ready(){
+   action.hidden=false;action.disabled=false
+   action.textContent=changed?'Открыть новую версию':reg.waiting?'Обновить сейчас':'Проверить обновления'
+   if(changed||reg.waiting)status.textContent='Новая версия готова к запуску.'
+ }
+ function watch(w){
+   if(!w)return
+   const inspect=()=>{
+     if(applying)return
+     if(w.state==='installed'&&reg.active){
+       status.textContent='Обновление загружено.'
+       action.disabled=false;action.textContent='Обновить сейчас'
+     }
+     if(w.state==='redundant'&&!changed){
+       ready();status.textContent='Не удалось загрузить обновление. Повторите проверку позже.'
+     }
+   }
+   w.addEventListener('statechange',inspect);inspect()
+ }
+ function remember(){
+   if(rescue)return
+   try{
+     sessionStorage.setItem('zavitok.resume:'+baseURL,JSON.stringify({config:live,features:makeFeatures(review)}))
+   }catch{}
+ }
+ let leaving=false
+ function launch(){
+   if(leaving)return
+   leaving=true
+   if(rescue)location.replace(baseURL)
+   else {remember();location.reload()}
+ }
+ svc.addEventListener('controllerchange',()=>{
+   if(!reg||!old||svc.controller===old)return
+   changed=true
+   if(applying)launch()
+   else ready()
+ })
+ async function check(manual){
+   if(checking||applying||!reg)return
+   if(changed){if(manual)launch();return}
+   if(reg.waiting){
+     ready()
+     if(!manual)return
+     applying=true;action.disabled=true;status.textContent='Запускаем обновление…'
+     const worker=reg.waiting
+     worker.addEventListener('statechange',()=>{
+       if(applying&&worker.state==='activated'&&svc.controller===worker)launch()
+     })
+     worker.postMessage({type:'ACTIVATE'})
+     setTimeout(()=>{
+       applying=false;ready()
+       status.textContent='Закройте все окна «Завитка» и снова откройте сайт.'
+     },12000)
+     return
+   }
+   if(reg.installing)return
+   lastCheck=Date.now();checking=true
+   if(manual){action.disabled=true;status.textContent='Проверяем обновления…'}
+   try{
+     if(!navigator.onLine)throw Error()
+     await reg.update()
+     if(reg.installing)status.textContent='Загружаем файлы…'
+     else if(manual&&!reg.waiting&&!changed)status.textContent='Новых версий не найдено.'
+   }catch{
+     if(manual)status.textContent='Проверка не удалась. Проверьте подключение и повторите.'
+   }finally{
+     checking=false
+     if(!reg.installing)ready()
+   }
+ }
+ action.onclick=()=>check(true)
+ async function init(){
+   try{
+     reg=await svc.register('./sw.js',{scope:'./',updateViaCache:'none'})
+     if(reg.scope!==baseURL)throw Error()
+     reg.addEventListener('updatefound',()=>watch(reg.installing))
+     watch(reg.installing)
+     await svc.ready
+     status.textContent='Готово к работе без интернета'
+     if(old&&svc.controller!==old)changed=true
+     ready()
+     if(rescue&&!reg.waiting&&!reg.installing&&!changed)await check(true)
+   }catch{
+     status.textContent='Не удалось подключиться. Проверьте интернет и повторите.'
+     action.hidden=false;action.disabled=false;action.textContent='Повторить';action.onclick=()=>location.reload()
+   }
+ }
+ document.addEventListener('visibilitychange',()=>{
+   if(!document.hidden&&Date.now()-lastCheck>60000)check(false)
+ })
+ window.addEventListener('online',()=>check(false))
+ init()
+})()
+</script></body></html>

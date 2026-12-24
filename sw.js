@@ -1,5 +1,5 @@
 // Change VERSION when deploying a new release. Cache names are local to the Pages project.
-const VERSION = '3';
+const VERSION = '4';
 const base = self.registration.scope;
 const prefix = 'zavitok:' + base + ':';
 const cacheName = prefix + VERSION;
@@ -8,7 +8,16 @@ const assets = ['index.html','manifest.webmanifest','icons/icon-32.png',
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(cacheName).then(cache =>
-    cache.addAll(assets.map(url => new Request(url, {cache:'reload'})))));
+    Promise.all(assets.map(async url => {
+      const response = await fetch(url+'?release='+VERSION, {cache:'no-store'});
+      if (!response.ok) throw Error('Download failed');
+      if (url === assets[0] && !(await response.clone().text()).includes('Версия '+VERSION+'</span>'))
+        throw Error('Release mismatch');
+      await cache.put(url,response);
+    }))));
+});
+self.addEventListener('message', event => {
+  if (event.data?.type === 'ACTIVATE') event.waitUntil(self.skipWaiting());
 });
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {

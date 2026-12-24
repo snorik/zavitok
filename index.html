@@ -108,6 +108,7 @@ dialog:not(#wait){width:100%!important;max-width:100%;margin:auto 0 0;border-rad
 <input type="file" id="file" accept=".json,application/json" hidden><p id="result" role="status"></p></div></dialog>
 <dialog id="settings"><div class="head"><h2>Настройки</h2><button data-close aria-label="Закрыть">×</button></div><div class="body">
 <div id="pwaBox"><div id="offlineStatus" role="status">Подготовка офлайн-кэша…</div>
+<div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px;gap:6px"><span>Версия 4</span><button hidden id="checkUpdate">Проверить обновления</button></div>
 <button id="installApp" class="primary" hidden>Установить на телефон</button>
 <details><summary>Как установить</summary><p id="installHelp">На iPhone откройте сайт в Safari, нажмите «Поделиться» и «На экран Домой». В Chrome на Android откройте меню и выберите «Добавить на главный экран» → «Установить». После установки откройте приложение с интернетом и дождитесь готовности офлайн-кэша.</p></details></div>
 <details open><summary>Композиция</summary><div id="modes"><button style="grid-column:1/-1;flex-direction:row;font-size:14px"><span style="font-size:20px">⚄</span> Синтез</button><button><svg viewBox="0 0 52 36"><path d="M8 35Q19 27 38 4M12 32Q8 10 42 2Q40 30 12 32M16 28L16 17M20 24L21 12M25 19L27 8M30 14L32 6M16 28L28 27M21 23L34 21M26 18L38 15M31 12L39 10"/></svg>Перья</button><button><svg viewBox="0 0 52 36" id="waves"></svg>Волны</button><button><svg viewBox="0 0 52 36" id="flower"></svg>Розетка</button><button style="grid-column:1/-1">Свободная композиция</button><button style="grid-column:1/-1;grid-row:2">Органика</button></div>
@@ -2563,7 +2564,14 @@ function suggestedSeed(start){
 
 let resizeTimer
 addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{if(!busy&&cnv){preview();view()}},130)})
-new p5(p=>{P=p;p.setup=()=>{p.pixelDensity(1);cnv=p.createCanvas(640,640).parent('stage').elt;p.noLoop();render()}})
+new p5(p=>{P=p;p.setup=()=>{p.pixelDensity(1);cnv=p.createCanvas(640,640).parent('stage').elt;p.noLoop()
+ try{
+   const key='zavitok.resume:'+new URL('./',location.href).href
+   const item=JSON.parse(sessionStorage.getItem(key)||'null')
+   sessionStorage.removeItem(key)
+   if(validEntry(item))apply(item.config)
+ }catch{}
+ render()}})
 </script>
 <script>
 (()=>{
@@ -2591,25 +2599,103 @@ new p5(p=>{P=p;p.setup=()=>{p.pixelDensity(1);cnv=p.createCanvas(640,640).parent
    status.textContent='Нет доступа к офлайн-кэшу. Проверьте HTTPS и настройки браузера.'
    return
  }
- let updating=false
- function update(){
-   updating=true
-   status.textContent='Обновление готово. Закройте все окна «Завитка» и откройте приложение снова.'
+ const action=document.getElementById('checkUpdate')
+ const rescue=!!document.getElementById('rescue')
+ const svc=navigator.serviceWorker,baseURL=new URL('./',location.href).href
+ let reg,checking=false,applying=false,changed=false,lastCheck=0
+ const old=svc.controller
+ function ready(){
+   action.hidden=false;action.disabled=false
+   action.textContent=changed?'Открыть новую версию':reg.waiting?'Обновить сейчас':'Проверить обновления'
+   if(changed||reg.waiting)status.textContent='Новая версия готова к запуску.'
  }
- navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).then(reg=>{
-   if(reg.waiting)update()
-   reg.addEventListener('updatefound',()=>{
-     const worker=reg.installing
-     worker?.addEventListener('statechange',()=>{
-       if(worker.state==='installed'&&navigator.serviceWorker.controller)update()
-       if(worker.state==='redundant'&&!reg.active)status.textContent='Не удалось сохранить файлы. Обновите страницу с интернетом.'
+ function watch(w){
+   if(!w)return
+   const inspect=()=>{
+     if(applying)return
+     if(w.state==='installed'&&reg.active){
+       status.textContent='Обновление загружено.'
+       action.disabled=false;action.textContent='Обновить сейчас'
+     }
+     if(w.state==='redundant'&&!changed){
+       ready();status.textContent='Не удалось загрузить обновление. Повторите проверку позже.'
+     }
+   }
+   w.addEventListener('statechange',inspect);inspect()
+ }
+ function remember(){
+   if(rescue)return
+   try{
+     sessionStorage.setItem('zavitok.resume:'+baseURL,JSON.stringify({config:live,features:makeFeatures(review)}))
+   }catch{}
+ }
+ let leaving=false
+ function launch(){
+   if(leaving)return
+   leaving=true
+   if(rescue)location.replace(baseURL)
+   else {remember();location.reload()}
+ }
+ svc.addEventListener('controllerchange',()=>{
+   if(!reg||!old||svc.controller===old)return
+   changed=true
+   if(applying)launch()
+   else ready()
+ })
+ async function check(manual){
+   if(checking||applying||!reg)return
+   if(changed){if(manual)launch();return}
+   if(reg.waiting){
+     ready()
+     if(!manual)return
+     applying=true;action.disabled=true;status.textContent='Запускаем обновление…'
+     const worker=reg.waiting
+     worker.addEventListener('statechange',()=>{
+       if(applying&&worker.state==='activated'&&svc.controller===worker)launch()
      })
-   })
-   return navigator.serviceWorker.ready
- }).then(async reg=>{
-   if(reg.scope!==new URL('./',location.href).href)throw Error('scope')
-   if(!updating)status.textContent='Готово к работе без интернета'
- }).catch(()=>{status.textContent='Офлайн-кэш недоступен. Проверьте подключение и перезагрузите страницу.'})
+     worker.postMessage({type:'ACTIVATE'})
+     setTimeout(()=>{
+       applying=false;ready()
+       status.textContent='Закройте все окна «Завитка» и снова откройте сайт.'
+     },12000)
+     return
+   }
+   if(reg.installing)return
+   lastCheck=Date.now();checking=true
+   if(manual){action.disabled=true;status.textContent='Проверяем обновления…'}
+   try{
+     if(!navigator.onLine)throw Error()
+     await reg.update()
+     if(reg.installing)status.textContent='Загружаем файлы…'
+     else if(manual&&!reg.waiting&&!changed)status.textContent='Новых версий не найдено.'
+   }catch{
+     if(manual)status.textContent='Проверка не удалась. Проверьте подключение и повторите.'
+   }finally{
+     checking=false
+     if(!reg.installing)ready()
+   }
+ }
+ action.onclick=()=>check(true)
+ async function init(){
+   try{
+     reg=await svc.register('./sw.js',{scope:'./',updateViaCache:'none'})
+     if(reg.scope!==baseURL)throw Error()
+     reg.addEventListener('updatefound',()=>watch(reg.installing))
+     watch(reg.installing)
+     await svc.ready
+     status.textContent='Готово к работе без интернета'
+     if(old&&svc.controller!==old)changed=true
+     ready()
+     if(rescue&&!reg.waiting&&!reg.installing&&!changed)await check(true)
+   }catch{
+     status.textContent='Не удалось подключиться. Проверьте интернет и повторите.'
+     action.hidden=false;action.disabled=false;action.textContent='Повторить';action.onclick=()=>location.reload()
+   }
+ }
+ document.addEventListener('visibilitychange',()=>{
+   if(!document.hidden&&Date.now()-lastCheck>60000)check(false)
+ })
+ window.addEventListener('online',()=>check(false))
+ init()
 })()
-
 </script></html>
