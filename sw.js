@@ -1,5 +1,5 @@
 // Change VERSION when deploying a new release. Cache names are local to the Pages project.
-const VERSION = '2';
+const VERSION = '3';
 const base = self.registration.scope;
 const prefix = 'zavitok:' + base + ':';
 const cacheName = prefix + VERSION;

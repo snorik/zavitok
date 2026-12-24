@@ -23,7 +23,7 @@ header{height:68px;background:var(--paper);justify-content:space-between;padding
 header button,.tools button,.head button{background:transparent;border-color:transparent;padding:9px}
 header button:hover,.tools button:hover{background:#00000008}
 main{width:min(94vw,max(445px,calc(100dvh - 262px)),880px);margin:0 auto;padding:14px 0 max(14px,env(safe-area-inset-bottom))}
-#stage{width:100%;aspect-ratio:1;overflow:hidden;position:relative;background:var(--paper);box-shadow:0 2px 6px #2b240918,0 12px 30px #30240f12;touch-action:pan-y}
+#stage{width:100%;aspect-ratio:1;overflow:hidden;position:relative;background:var(--paper);box-shadow:0 2px 6px #2b240918,0 12px 30px #30240f12;touch-action:none;user-select:none;-webkit-user-select:none}
 canvas{display:block;width:100%!important;height:100%!important;transform-origin:center}
 #guide{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;display:none}
 .status,.head,.foot,.row{justify-content:space-between}
@@ -92,7 +92,7 @@ dialog:not(#wait){width:100%!important;max-width:100%;margin:auto 0 0;border-rad
 </style>
 <header><div class="brand"><img width="34" height="34" alt="" style="border-radius:9px" src="./icons/icon-192.png"> Завиток</div><div class="options"><button id="shelfBtn" title="Избранное" aria-label="Избранное"><svg viewBox="0 0 24 24"><path d="M5 4q0-2 2-2h10q2 0 2 2v18l-7-5-7 5z"/></svg><span id="badge" hidden></span></button><button id="prev" title="Назад" aria-label="Предыдущий рисунок"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5 3 12l7 7M3 12h11q7 0 7 8"/></svg></button><button id="prefs" aria-label="Настройки"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m5 0h10M3 17h10m5 0h3M6 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M13 17a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0"/></svg><span>Настройки</span></button></div></header>
 <main><div id="stage"><svg id="guide" aria-hidden="true"></svg></div>
-<div class="status"><button id="like" aria-label="В избранное"><svg viewBox="0 0 24 24"><path d="M12 21 3 12C-2 5 7-1 12 6c5-7 14-1 9 6z"/></svg></button><span id="caption"></span><div class="tools"><button id="less" aria-label="Уменьшить">−</button><button id="zoom" title="Вписать">100%</button><button id="more" aria-label="Увеличить">+</button></div></div>
+<div style="text-align:center;font-size:12px;color:var(--muted);margin:10px 0 0">Два пальца — кадрирование · Нажмите % для сброса</div><div class="status"><button id="like" aria-label="В избранное"><svg viewBox="0 0 24 24"><path d="M12 21 3 12C-2 5 7-1 12 6c5-7 14-1 9 6z"/></svg></button><span id="caption"></span><div class="tools"><button id="less" aria-label="Уменьшить">−</button><button id="zoom" title="Сбросить кадр" aria-label="Сбросить кадр">100%</button><button id="more" aria-label="Увеличить">+</button></div></div>
 <div class="actions"><button id="new" class="primary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h3c6 0 8 14 14 14h3m-4-4 4 4-4 4M2 19h3q3 0 5-4m4-6q2-4 5-4h3m-4-4 4 4-4 4"/></svg> Сгенерировать</button><button id="similar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h13v13H3zM8 21h13V8"/></svg> Похожие</button></div>
 <div class="exports"><button id="gallery"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg> Галерея</button><button id="save"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg> SVG</button><button id="png"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg> PNG</button></div>
 </main>
@@ -2080,25 +2080,104 @@ function isolated(fn){return function(...args){
  P.randomSeed(resume)
 }}
 ;[feather,band,moon,pearls,jewel,strata,medusa,shells,frond]=[feather,band,moon,pearls,jewel,strata,medusa,shells,frond].map(isolated)
-let z=1,dx=0,dy=0,drag,timer
+let z=1,dx=0,dy=0,timer,sourcePaths,sourceGuide
+const surface=$('stage'), fingers=new Map()
+let anchor,paintId=0,bitmap
 function view(){
- let el=$('stage'),m=(z-1)*el.clientWidth/2
- dx=max(-m,min(m,dx));dy=max(-m,min(m,dy))
- cnv.style.transform='translate('+dx+'px,'+dy+'px) scale('+z+')'
- $('guide').style.transform=cnv.style.transform
- el.style.touchAction=z>1?'none':'pan-y';el.style.cursor=z>1?'grab':'default'
+ surface.style.cursor=z>1?'grab':'default'
  $('zoom').textContent=Math.round(100*z)+'%';$('less').disabled=z===1;$('more').disabled=z===6
 }
-$('more').onclick=()=>{z=min(6,z*1.5);preview();view()};$('less').onclick=()=>{z=max(1,z/1.5);preview();view()};$('zoom').onclick=()=>{z=1;preview();view()}
-$('stage').onpointerdown=e=>{if(z>1){drag=[e.clientX-dx,e.clientY-dy];$('stage').setPointerCapture(e.pointerId)}}
-$('stage').onpointermove=e=>{if(drag){dx=e.clientX-drag[0];dy=e.clientY-drag[1];view()}}
-$('stage').onlostpointercapture=()=>drag=null
+function setWindow(k,x,y){
+ z=clamp(k,1,6)
+ dx=clamp(x,1-z,0);dy=clamp(y,1-z,0)
+}
+// Clip each segment before export. A path that leaves and re-enters starts a new stroke.
+function cutWindow(){
+ paths=sourcePaths;guide=sourceGuide
+ if(z===1)return
+ const mapPoint=([a,b])=>[a*z+1000*dx,b*z+1000*dy]
+ if(guide)guide={...guide,cropped:true,lines:guide.lines.map(l=>l.map(mapPoint)),plan:guide.plan.map(o=>({...o,x:o.x*z+1000*dx,y:o.y*z+1000*dy,w:o.w*z,d:o.d*z}))}
+ let result=[]
+ for(let i=0;i<sourcePaths.length-1;i++){
+  const line=sourcePaths[i]
+  let stroke=null
+  for(let j=1;j<line.length;j++){
+   let x=line[j-1][0]*z+1000*dx,y=line[j-1][1]*z+1000*dy
+   let u=line[j][0]*z+1000*dx-x,v=line[j][1]*z+1000*dy-y
+   let a=0,b=1
+   if(u){a=max(a,(u>0?-x:1000-x)/u);b=min(b,(u>0?1000-x:-x)/u)}
+   else if(x<0||x>1000){stroke=null;continue}
+   if(v){a=max(a,(v>0?-y:1000-y)/v);b=min(b,(v>0?1000-y:-y)/v)}
+   else if(y<0||y>1000){stroke=null;continue}
+   if(a>=b||(!u&&!v)){stroke=null;continue}
+   let at=t=>[clamp(x+t*u,0,1000),clamp(y+t*v,0,1000)]
+   if(!stroke||a>0){stroke=[at(a)];result.push(stroke)}
+   stroke.push(at(b))
+   if(b<1)stroke=null
+  }
+ }
+ result.push(sourcePaths.at(-1));paths=result
+}
+function commitWindow(){
+ cancelAnimationFrame(paintId);paintId=0
+ if(live.windowPos.some((n,i)=>n!==[z,dx,dy][i])){
+  memory();cutWindow();display()
+ }else{preview();view();showFrame()}
+}
+function zoomBy(f){
+ if(busy||fingers.size)return
+ let k=clamp(z*f,1,6)
+ setWindow(k,.5+(dx-.5)*k/z,.5+(dy-.5)*k/z)
+ commitWindow()
+}
+$('more').onclick=()=>zoomBy(1.4)
+$('less').onclick=()=>zoomBy(1/1.4)
+$('zoom').onclick=()=>zoomBy(1/z)
+function measure(){
+ let [a,b=a]=fingers.values(),r=surface.getBoundingClientRect(),size=r.width*(W-2*M)/W
+ return {x:((a.x+b.x)/2-r.left-r.width*M/W)/size,y:((a.y+b.y)/2-r.top-r.width*M/W)/size,d:max(1,hypot(a.x-b.x,a.y-b.y))}
+}
+function reanchor(){anchor={...measure(),k:z,tx:dx,ty:dy}}
+function quickPaint(){
+ paintId=0
+ let ctx=cnv.getContext('2d'),m=cnv.width*M/W,n=cnv.width-2*m
+ ctx.save();ctx.clearRect(0,0,cnv.width,cnv.height)
+ ctx.drawImage(bitmap,-dx*bitmap.width/z,-dy*bitmap.width/z,bitmap.width/z,bitmap.height/z,m,m,n,n)
+ ctx.strokeStyle='#211f1a';ctx.lineWidth=cnv.width*pen/W;ctx.strokeRect(m,m,n,n)
+ ctx.restore();view()
+}
+surface.onpointerdown=e=>{
+ if(busy||e.button!==0||fingers.size>=2)return
+ e.preventDefault();surface.setPointerCapture(e.pointerId)
+ fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});reanchor()
+}
+surface.onpointermove=e=>{
+ if(!fingers.has(e.pointerId))return
+ fingers.set(e.pointerId,{x:e.clientX,y:e.clientY})
+ let p=measure(),k=clamp(anchor.k*p.d/anchor.d,1,6)
+ if(k===1&&z===1)return
+ if(!bitmap){
+  bitmap=canvas(min(1800,max(900,cnv.width)))
+  let current=paths
+  paths=sourcePaths
+  try{strokes(bitmap.getContext('2d'),bitmap.width/1000,0,0,'#211f1a',false)}finally{paths=current}
+  $('guide').style.display='none'
+ }
+ setWindow(k,p.x-(anchor.x-anchor.tx)*k/anchor.k,p.y-(anchor.y-anchor.ty)*k/anchor.k)
+ if(!paintId)paintId=requestAnimationFrame(quickPaint)
+}
+surface.onpointerup=surface.onpointercancel=surface.onlostpointercapture=e=>{
+ if(!fingers.delete(e.pointerId))return
+ if(fingers.size)reanchor()
+ else if(bitmap){bitmap=null;commitWindow()}
+}
 function labels(){$('hier').textContent=$('priority').value+' %';for(let [id,out] of [['density','dv'],['dots','tv'],['margin','mv']])$(out).textContent=$(id).value+(id==='margin'?' мм':' %')}
 const params=['contrast','air','motion','asym','rhythm','kin'],controls=['seed','variant','subject','priority','frame','back','density','dots','paper','margin','pen','blend','join','width','bgDensity','crop',...params]
 const layouts=new Map(),palette=()=>style;let gene,style,scene=[],live,review,busy=false,cancelled=false,notice
 const clamp=(x,a=0,b=1)=>max(a,min(b,x))
-function read(){let z={mode};for(let id of controls)z[id]=$(id).value;return z}
-function apply(o){mode=o.mode;for(let id of controls)$(id).value=o[id]}
+function read(){let z={mode,windowPos:[...currentWindow()]};for(let id of controls)z[id]=$(id).value;return z}
+function currentWindow(){return [z,dx,dy]}
+function apply(o){setWindow(...(o.windowPos||[1,0,0]));mode=o.mode;for(let id of controls)$(id).value=o[id]}
 function memory(){if(live){steps.push({...live});if(steps.length>70)steps.shift()}}
 function hints(){
  labels();updatePresets();$('tune').hidden=classic()&&mode!==0
@@ -2130,6 +2209,7 @@ function drawModel(){
  p[0]=clamp(x+t*(46*gene[0]+34*gene[1]*sin(.008*y)+20*gene[4]*cos(.012*x)),0,1000)
  p[1]=clamp(y+t*(40*gene[2]+30*gene[3]*cos(.009*x)+21*gene[4]*sin(.013*y)),0,1000)}
  paths.push([[0,0],[1000,0],[1000,1000],[0,1000],[0,0]])
+ sourcePaths=paths;sourceGuide=guide;cutWindow()
 }
 function strokes(ctx,ratio,offsetX=0,offsetY=0,color='#211f1a',border=true){
  ctx.save();ctx.translate(offsetX,offsetY);ctx.scale(ratio,ratio)
@@ -2178,7 +2258,7 @@ function thumbnail(){
 }
 const pct=a=>Math.round(a*100)+'%'
 function preview(){
- let side=min(2400,max(320,Math.round($('stage').clientWidth*devicePixelRatio*z)))
+ let side=min(2400,max(320,Math.round($('stage').clientWidth*devicePixelRatio)))
  if(cnv.width!==side)P.resizeCanvas(side,side,true)
  P.clear()
  return strokes(P.drawingContext,side*scale/W,side*M/W,side*M/W)
@@ -2227,7 +2307,7 @@ async function evolve(gallery=false,similar=false){
  if(cancelled)break
  let config,key,tries=0
  do{
- if(gen===0)config={...start,blend:start.blend==='old'?'auto':start.blend,...(similar?{variant:String(1+floor(Math.random()*99999))}:{seed:String(suggestedSeed(start)),variant:'0'})}
+ if(gen===0)config={...start,windowPos:similar?start.windowPos:[1,0,0],blend:start.blend==='old'?'auto':start.blend,...(similar?{variant:String(1+floor(Math.random()*99999))}:{seed:String(suggestedSeed(start)),variant:'0'})}
  else config=mutate(parents[i%parents.length].config,parents[(i+1)%parents.length].config)
  key=config.seed+'-'+config.variant
  if(++tries>20){config.variant=String(1+floor(Math.random()*99999));key=config.seed+'-'+config.variant}
@@ -2272,7 +2352,7 @@ function svg(){
  return '<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'mm" height="'+H+'mm" viewBox="0 0 '+W+' '+H+'"><title>Завиток · '+$('modes').children[mode].textContent+(guide?' · '+$('current').textContent:'')+(guide?' · '+frames[guide.frame]+' · '+$('priority').value+'% · '+$('back').value:'')+' · '+$('seed').value+' / '+$('variant').value+' · '+$('density').value+'% / '+$('dots').value+'%</title><g stroke="#000" fill="none" stroke-width="'+pen+'" stroke-linecap="round" stroke-linejoin="round">\n'+lines.map(l=>'<path d="M'+l.map(([x,y])=>f(M+x*scale)+' '+f((H-W)/2+M+y*scale)).join('L')+'"/>').join('\n')+'</g></svg>'
 }
 function download(blob,ext){
- let a=document.createElement('a');a.download='zavitok-'+(mode+1)+'-'+live.seed+'-'+live.variant+'-'+live.join+'-'+backgroundFor(+live.seed)+'-bg'+live.bgDensity+'.'+ext
+ let a=document.createElement('a');a.download='zavitok-'+(mode+1)+'-'+live.seed+'-'+live.variant+'-'+live.join+'-'+backgroundFor(+live.seed)+'-bg'+live.bgDensity+(z>1?'-crop'+Math.round(z*100)+'-'+Math.round(-dx*1000)+'-'+Math.round(-dy*1000):'')+'.'+ext
  a.href=URL.createObjectURL(blob);document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
 }
 $('save').onclick=()=>download(new Blob([svg()],{type:'image/svg+xml'}),'svg')
@@ -2292,8 +2372,8 @@ $('cancel').onclick=()=>cancelled=true
 $('wait').oncancel=e=>{e.preventDefault();cancelled=true}
 $('prev').onclick=()=>{if(steps.length)openDrawing(steps.pop(),false)}
 $('remix').onclick=()=>{memory();let n=+$('seed').value,k=floor(n/1000000),v;do{v=1+floor(Math.random()*999)}while(v%3===k%3);$('seed').value=n%1000000+1000000*v;render()}
-$('reset').onclick=()=>{memory();document.querySelectorAll('input').forEach(e=>{if(['file','bias','learn'].includes(e.id))return;if(e.type==='checkbox')e.checked=e.defaultChecked;else e.value=e.defaultValue});document.querySelectorAll('select').forEach(e=>e.selectedIndex=0);$('pen').selectedIndex=2;mode=0;z=1;render()}
-Array.from($('modes').children).forEach((el,i)=>el.onclick=()=>{memory();mode=i;if(classic())$('blend').value='auto';scene=[];render()})
+$('reset').onclick=()=>{memory();document.querySelectorAll('input').forEach(e=>{if(['file','bias','learn'].includes(e.id))return;if(e.type==='checkbox')e.checked=e.defaultChecked;else e.value=e.defaultValue});document.querySelectorAll('select').forEach(e=>e.selectedIndex=0);$('pen').selectedIndex=2;mode=0;setWindow(1,0,0);render()}
+Array.from($('modes').children).forEach((el,i)=>el.onclick=()=>{memory();setWindow(1,0,0);mode=i;if(classic())$('blend').value='auto';scene=[];render()})
 document.querySelectorAll('input,select').forEach(e=>{
  if(e.type==='checkbox'||e.id==='bias'||e.id==='file')return
  e.onchange=()=>{clearTimeout(timer);timer=null;if(controls.includes(e.id)&&JSON.stringify(read())!==JSON.stringify(live)){memory();scene=[]}render()}
@@ -2361,13 +2441,16 @@ function updatePresets(){
 }
 const keyStore='zavitok.personal.v1',prefsKey=keyStore+'.prefs'
 let liked=[],volatile=false
-const signature=o=>JSON.stringify([o.mode,...controls.map(id=>o[id])])
+const signature=o=>JSON.stringify([o.mode,o.windowPos,...controls.map(id=>o[id])])
 function matches(item){return signature(item.config)===signature(live)}
 function makeFeatures(a){
  return {k:guide?guide.plan[0].kind:-1,f:guide?guide.frame:0,t:[a.avg,a.sd,a.space,a.asym,a.x,a.y]}
 }
 function validEntry(e){
  if(!e||!e.config||!Number.isInteger(e.config.mode)||e.config.mode<0||e.config.mode>5)return false
+ if(e.config.windowPos===undefined)e.config.windowPos=[1,0,0]
+ let pos=e.config.windowPos
+ if(!Array.isArray(pos)||pos.length!==3||!pos.every(Number.isFinite)||pos[0]<1||pos[0]>6||pos.slice(1).some(n=>n>0||n<1-pos[0]))return false
  if(e.config.crop===undefined)e.config.crop='fit'
  if(e.config.bgDensity===undefined)e.config.bgDensity='100'
  if(e.config.join===undefined){e.config.join='apart';e.config.width='60'}
