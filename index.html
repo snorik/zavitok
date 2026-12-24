@@ -1,4 +1,11 @@
-<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Завиток · Переплетения</title>
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#00393d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Завиток">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="./icons/icon-180.png">
+<link rel="icon" sizes="32x32" type="image/png" href="./icons/icon-32.png">
+<title>Завиток · Переплетения</title>
 <style>
 :root{--ink:#272923;--muted:#6d7066;--edge:#dbdcd1;--accent:#a54426;--paper:#fffef9;--base:#eeeee7}
 *{box-sizing:border-box}
@@ -78,8 +85,12 @@ dialog:not(#wait){width:100%!important;max-width:100%;margin:auto 0 0;border-rad
 #settings .body>details:first-child{padding-bottom:5px}
 #tune{border:0}#tune summary{font-size:14px}
 @media(max-width:600px){#prefs span{display:none}header .options{gap:3px}.inset{padding:12px 14px 18px}#caption{max-width:none}#modes button{font-size:11px}#shelf .inset{padding-bottom:max(18px,env(safe-area-inset-bottom))}}
+#pwaBox{margin:12px 0 0;background:#e8f0ea;color:#164b47;border-radius:12px;padding:10px 12px;font-size:13px}
+#pwaBox details{padding:5px 0 0;border:none}#pwaBox summary{font-size:13px}#installApp{width:100%;margin-top:8px;background:#004449}
+#bgGroup{border-bottom:1px solid var(--edge);padding-bottom:10px}
+#bgGroup small{display:block;margin:3px 0 0}
 </style>
-<header><div class="brand"><svg width="37" height="40" viewBox="0 0 40 40"><path fill="none" stroke="#a54326" stroke-width="2.1" stroke-linecap="round" d="M5 33C-5 14 14 -5 29 5S38 38 20 37 1 11 18 9 36 31 21 31 8 15 20 15 29 27 21 26 17 20 21 21"/></svg> Завиток</div><div class="options"><button id="shelfBtn" title="Избранное" aria-label="Избранное"><svg viewBox="0 0 24 24"><path d="M5 4q0-2 2-2h10q2 0 2 2v18l-7-5-7 5z"/></svg><span id="badge" hidden></span></button><button id="prev" title="Назад" aria-label="Предыдущий рисунок"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5 3 12l7 7M3 12h11q7 0 7 8"/></svg></button><button id="prefs" aria-label="Настройки"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m5 0h10M3 17h10m5 0h3M6 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M13 17a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0"/></svg><span>Настройки</span></button></div></header>
+<header><div class="brand"><img width="34" height="34" alt="" style="border-radius:9px" src="./icons/icon-192.png"> Завиток</div><div class="options"><button id="shelfBtn" title="Избранное" aria-label="Избранное"><svg viewBox="0 0 24 24"><path d="M5 4q0-2 2-2h10q2 0 2 2v18l-7-5-7 5z"/></svg><span id="badge" hidden></span></button><button id="prev" title="Назад" aria-label="Предыдущий рисунок"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5 3 12l7 7M3 12h11q7 0 7 8"/></svg></button><button id="prefs" aria-label="Настройки"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m5 0h10M3 17h10m5 0h3M6 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M13 17a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0"/></svg><span>Настройки</span></button></div></header>
 <main><div id="stage"><svg id="guide" aria-hidden="true"></svg></div>
 <div class="status"><button id="like" aria-label="В избранное"><svg viewBox="0 0 24 24"><path d="M12 21 3 12C-2 5 7-1 12 6c5-7 14-1 9 6z"/></svg></button><span id="caption"></span><div class="tools"><button id="less" aria-label="Уменьшить">−</button><button id="zoom" title="Вписать">100%</button><button id="more" aria-label="Увеличить">+</button></div></div>
 <div class="actions"><button id="new" class="primary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h3c6 0 8 14 14 14h3m-4-4 4 4-4 4M2 19h3q3 0 5-4m4-6q2-4 5-4h3m-4-4 4 4-4 4"/></svg> Сгенерировать</button><button id="similar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h13v13H3zM8 21h13V8"/></svg> Похожие</button></div>
@@ -96,12 +107,19 @@ dialog:not(#wait){width:100%!important;max-width:100%;margin:auto 0 0;border-rad
 <div class="row"><button id="backup">Скачать копию</button><button id="restore">Загрузить копию</button></div>
 <input type="file" id="file" accept=".json,application/json" hidden><p id="result" role="status"></p></div></dialog>
 <dialog id="settings"><div class="head"><h2>Настройки</h2><button data-close aria-label="Закрыть">×</button></div><div class="body">
+<div id="pwaBox"><div id="offlineStatus" role="status">Подготовка офлайн-кэша…</div>
+<button id="installApp" class="primary" hidden>Установить на телефон</button>
+<details><summary>Как установить</summary><p id="installHelp">На iPhone откройте сайт в Safari, нажмите «Поделиться» и «На экран Домой». В Chrome на Android откройте меню и выберите «Добавить на главный экран» → «Установить». После установки откройте приложение с интернетом и дождитесь готовности офлайн-кэша.</p></details></div>
 <details open><summary>Композиция</summary><div id="modes"><button style="grid-column:1/-1;flex-direction:row;font-size:14px"><span style="font-size:20px">⚄</span> Синтез</button><button><svg viewBox="0 0 52 36"><path d="M8 35Q19 27 38 4M12 32Q8 10 42 2Q40 30 12 32M16 28L16 17M20 24L21 12M25 19L27 8M30 14L32 6M16 28L28 27M21 23L34 21M26 18L38 15M31 12L39 10"/></svg>Перья</button><button><svg viewBox="0 0 52 36" id="waves"></svg>Волны</button><button><svg viewBox="0 0 52 36" id="flower"></svg>Розетка</button><button style="grid-column:1/-1">Свободная композиция</button><button style="grid-column:1/-1;grid-row:2">Органика</button></div>
  <p id="modeExplain"></p><label for="blend">Сочетание техник</label><select id="blend"><option value="auto">Случайное сочетание</option><option value="all">Все четыре техники</option><option value="solo">Только ведущая</option><option value="old" hidden>Архивная версия</option></select><small style="display:block;margin:7px 0">Четыре техники — перья, волны, розетки и органика. Закреплённый мотив остаётся главным.</small><p id="used"></p><label for="join">Соединение мотивов</label>
 <select id="join"><option value="braid">Плетение</option><option value="melt">Слияние</option><option value="apart">Раздельно</option></select>
 <div id="spanWidth"><small id="explainJoin"></small><label class="row" for="width">Ширина переходов<output id="widthOut"></output></label><input id="width" type="range" min="15" max="100" step="5" value="60"></div>
 <label for="back" class="row">Фон <output id="fieldName"></output></label>
-<select id="back"><option value="random">Случайный из новых</option><option value="flow">Линии потока</option><option value="tide">Прилив</option><option value="delta">Дельта</option><option value="agate">Срез агата</option><option value="foam">Пена</option><option value="crystal">Квазикристалл</option><option value="eddy">Водовороты</option><option value="rain">Семена</option><option value="reef">Коралловый лабиринт</option><option value="organic">Органика</option><option value="none">Чистый лист</option></select><div id="subjects"><div class="row"><label for="pick">Главный мотив</label><output id="current"></output></div><button id="pick"></button><p id="motifInfo"></p><select id="subject"><option value="auto">Случайный выбор</option></select>
+<select id="back"><option value="random">Случайный из новых</option><option value="flow">Линии потока</option><option value="tide">Прилив</option><option value="delta">Дельта</option><option value="agate">Срез агата</option><option value="foam">Пена</option><option value="crystal">Квазикристалл</option><option value="eddy">Водовороты</option><option value="rain">Семена</option><option value="reef">Коралловый лабиринт</option><option value="organic">Органика</option><option value="none">Чистый лист</option></select>
+<div id="bgGroup"><label class="row" for="bgDensity">Плотность фона<output id="bgPct"></output></label>
+<input id="bgDensity" type="range" min="0" max="250" step="5" value="130">
+<small>100% — исходный фон. При 0% останутся только мотивы и переходы.</small></div>
+<div id="subjects"><div class="row"><label for="pick">Главный мотив</label><output id="current"></output></div><button id="pick"></button><p id="motifInfo"></p><select id="subject"><option value="auto">Случайный выбор</option></select>
 <h3>Характер рисунка</h3><div id="templates"></div><small id="recipeExplain"></small><label for="frame" class="row">Каркас <output id="framework"></output></label><select id="frame"></select>
 <label id="check"><input type="checkbox" id="show"> Показать каркас</label></div><details id="tune"><summary>Тонкая настройка</summary><label class="row" for="priority">Иерархия <output id="hier"></output></label><input id="priority" type="range" min="0" max="100" step="5" value="70">
 
@@ -1548,6 +1566,7 @@ function showFrame(){
  let circles=guide.plan.map((o,i)=>'<ellipse cx="'+o.x+'" cy="'+o.y+'" rx="'+o.w+'" ry="'+o.d+'" stroke-dasharray="9 7"/><circle cx="'+o.x+'" cy="'+o.y+'" r="20" fill="#ad3719" stroke="white"/><text stroke="none" fill="white" text-anchor="middle" x="'+o.x+'" y="'+(o.y+9)+'" font-size="26">'+(i+1)+'</text>').join('')
  g.innerHTML='<g transform="translate('+M+' '+M+') scale('+scale+')" fill="none" stroke="#ad3719" stroke-width="3"><path stroke="white" stroke-width="10" d="'+d+'"/><path stroke-width="5" d="'+d+'"/>'+circles+'</g>'
 }
+function backgroundRatio(){return +$('bgDensity').value/100}
 function currents(seed){
  let N=311,B=N*N,H=1000/(N-1),values=new Float32Array(B)
  // Smooth equipotentials bend around the hierarchy of masses.
@@ -1559,7 +1578,7 @@ function currents(seed){
  if(cos(b-a)<0)b+=PI
  nx=cos(b);ny=sin(b);offsetField=(wave.x*cos(a)+wave.y*sin(a))*.4
  }
- let pitch=(10+7*guide.strength)*(.46+.8*style.air+.35*style.contrast)/D
+ let pitch=(10+7*guide.strength)*(.46+.8*style.air+.35*style.contrast)/D/backgroundRatio()
  for(let i=0;i<B;i++){
  let x=i%N*H,y=floor(i/N)*H,u=x*cos(a)+y*sin(a),v=y*cos(a)-x*sin(a)
  let level=Infinity
@@ -1818,10 +1837,10 @@ function contourMap(values,N,H,masked,mapper=null){let B=N*N
 function backdrop(name,seed){
  const N=281,B=N*N,H=1000/(N-1),values=new Float32Array(B)
  let a=guide.angle+PI*.5,c=cos(a),s=sin(a),p=r(T),q=r(T),freq=r(.012,.024)
- let pitch=clamp((11+11*style.air+4*style.contrast)/D,9,47)
+ let pitch=clamp((11+11*style.air+4*style.contrast)/D,9,47)/backgroundRatio()
  let centers=guide.plan,order=floor(r(5,9))
  if(name==='rain'){
- let k=PI*(3-Math.sqrt(5)),n=floor(3200*D/(.8+style.air)),radius=820/Math.sqrt(n)
+ let k=PI*(3-Math.sqrt(5)),n=floor(3200*D/(.8+style.air)*backgroundRatio()**1.55),radius=820/Math.sqrt(n)
  for(let j=1;j<=n;j++){
  let t=k*j+p,h=radius*Math.sqrt(j),x=500+cos(t)*h,y=500+sin(t)*h
  if(x<0||y<0||x>1000||y>1000)continue
@@ -1833,7 +1852,7 @@ function backdrop(name,seed){
  return}
  if(name==='reef'){
  // Anisotropic Turing field built from the difference of two diffusion scales.
- let L=111,Q=L*L,u=new Float32Array(Q)
+ let L=max(24,Math.round(111*backgroundRatio()**.68)),Q=L*L,u=new Float32Array(Q)
  for(let i=0;i<Q;i++)u[i]=r(-1,1)
  function smooth(src,k){
  let d=src.slice(),t=new Float32Array(Q)
@@ -1847,10 +1866,10 @@ function backdrop(name,seed){
  for(let i=0;i<Q;i++)u[i]=Math.tanh(u[i]*.55+2.25*(near[i]-far[i]))}
  let b=smooth(u,2)
  for(let i=0;i<B;i++){
- let x=(i%N)*109/(N-1),y=floor(i/N)*109/(N-1),j=floor(y)*L+floor(x)
+ let x=(i%N)*(L-2)/(N-1),y=floor(i/N)*(L-2)/(N-1),j=floor(y)*L+floor(x)
  values[i]=mix(mix(b[j],b[j+1],x%1),mix(b[j+L],b[j+L+1],x%1),y%1)*(D>.95?1.18:.82)+.46}
  contourMap(values,N,H,false);return}
- let seeds=Array.from({length:36},()=>[r(-80,1080),r(-80,1080),r(.85,1.18)])
+ let seeds=Array.from({length:name==='foam'?max(3,Math.round(36*backgroundRatio()**1.55)):36},()=>[r(-80,1080),r(-80,1080),r(.85,1.18)])
  for(let i=0;i<B;i++){
  let x=i%N*H,y=floor(i/N)*H,u=(x-500)*c+(y-500)*s,v=(y-500)*c-(x-500)*s
  let f=0,h=P.noise(4+x*.003,4+y*.003)-.5
@@ -1877,7 +1896,7 @@ function backdrop(name,seed){
  let o=centers[j],z=(j%2?-1:1)*2.65*Math.exp(-((x-o.x)**2+(y-o.y)**2)/85000),dx=x-o.x,dy=y-o.y
  x=o.x+dx*cos(z)-dy*sin(z);y=o.y+dy*cos(z)+dx*sin(z)}
  f=.73*(x*c+y*s)+h*43}
- values[i]=f/pitch
+ values[i]=f/pitch+(name==='crystal'&&backgroundRatio()!==1?.3*(1-backgroundRatio()):0)
  }
  contourMap(values,N,H,false)
 }
@@ -1903,16 +1922,18 @@ function synthesis(seed){
  }
  
  $('framework').textContent=frames[guide.frame]
- let field=backgroundFor(seed);$('fieldName').textContent=backgrounds[field];let cacheKey=[$('join').value,mode,$('blend').value,seed,D,S,$('variant').value,JSON.stringify(style),$('back').value,guide.frame,$('priority').value,$('subject').value].join()
+ let field=backgroundFor(seed);$('fieldName').textContent=backgrounds[field];let cacheKey=[backgroundRatio(),$('join').value,mode,$('blend').value,seed,D,S,$('variant').value,JSON.stringify(style),$('back').value,guide.frame,$('priority').value,$('subject').value].join()
  P.noiseSeed(seed%1000000);P.noiseDetail(3,.45)
  // Set the light transition around the focal group before applying textures.
  guide.tones=guide.plan.map((o,i)=>i===0?1+.33*style.contrast:i===1?.92-.08*style.contrast:.86-.26*style.contrast)
  let den=D,shade=S,ink=floor(seed/1000000)+(+$('variant').value)*13
  if(savedField?.key!==cacheKey){
+ if(backgroundRatio()>0){
  if($('back').value==='organic'){
- D*=max(.25,.97-.33*guide.strength-.42*style.air-.13*style.contrast);S*=.65-.4*style.air;organic(seed)
+ D*=max(.25,.97-.33*guide.strength-.42*style.air-.13*style.contrast);S*=.65-.4*style.air;D*=backgroundRatio();S*=Math.sqrt(backgroundRatio());organic(seed)
  }else if(field==='flow'){P.randomSeed(seed);currents(seed)}else if(field!=='none'){P.randomSeed(seed);backdrop(field,seed)}
- savedField={key:cacheKey,base:paths}
+ }
+ D=den;S=shade; savedField={key:cacheKey,base:paths}
  }
  let base=savedField.base;paths=[];let strands=joined()?filaments(seed,den,shade):[];castThreads(strands,'front')
  $('current').textContent=families[guide.plan[0].kind]
@@ -2023,7 +2044,7 @@ $('stage').onpointerdown=e=>{if(z>1){drag=[e.clientX-dx,e.clientY-dy];$('stage')
 $('stage').onpointermove=e=>{if(drag){dx=e.clientX-drag[0];dy=e.clientY-drag[1];view()}}
 $('stage').onlostpointercapture=()=>drag=null
 function labels(){$('hier').textContent=$('priority').value+' %';for(let [id,out] of [['density','dv'],['dots','tv'],['margin','mv']])$(out).textContent=$(id).value+(id==='margin'?' мм':' %')}
-const params=['contrast','air','motion','asym','rhythm','kin'],controls=['seed','variant','subject','priority','frame','back','density','dots','paper','margin','pen','blend','join','width',...params]
+const params=['contrast','air','motion','asym','rhythm','kin'],controls=['seed','variant','subject','priority','frame','back','density','dots','paper','margin','pen','blend','join','width','bgDensity',...params]
 const layouts=new Map(),palette=()=>style;let gene,style,scene=[],live,review,busy=false,cancelled=false,notice
 const clamp=(x,a=0,b=1)=>max(a,min(b,x))
 function read(){let z={mode};for(let id of controls)z[id]=$(id).value;return z}
@@ -2200,7 +2221,7 @@ function svg(){
  return '<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'mm" height="'+H+'mm" viewBox="0 0 '+W+' '+H+'"><title>Завиток · '+$('modes').children[mode].textContent+(guide?' · '+$('current').textContent:'')+(guide?' · '+frames[guide.frame]+' · '+$('priority').value+'% · '+$('back').value:'')+' · '+$('seed').value+' / '+$('variant').value+' · '+$('density').value+'% / '+$('dots').value+'%</title><g stroke="#000" fill="none" stroke-width="'+pen+'" stroke-linecap="round" stroke-linejoin="round">\n'+lines.map(l=>'<path d="M'+l.map(([x,y])=>f(M+x*scale)+' '+f((H-W)/2+M+y*scale)).join('L')+'"/>').join('\n')+'</g></svg>'
 }
 function download(blob,ext){
- let a=document.createElement('a');a.download='zavitok-'+(mode+1)+'-'+live.seed+'-'+live.variant+'-'+live.join+'-'+backgroundFor(+live.seed)+'.'+ext
+ let a=document.createElement('a');a.download='zavitok-'+(mode+1)+'-'+live.seed+'-'+live.variant+'-'+live.join+'-'+backgroundFor(+live.seed)+'-bg'+live.bgDensity+'.'+ext
  a.href=URL.createObjectURL(blob);document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
 }
 $('save').onclick=()=>download(new Blob([svg()],{type:'image/svg+xml'}),'svg')
@@ -2268,6 +2289,8 @@ for(let [label,desc,values] of recipes){
  b.title=desc;$('templates').append(b)
 }
 function updatePresets(){
+ $('bgGroup').hidden=$('back').value==='none'||classic()&&mode!==0
+ $('bgPct').textContent=$('bgDensity').value+' %' 
  $('spanWidth').hidden=!joined();$('explainJoin').textContent=$('join').value==='melt'?'Общие линии огибают группу мотивов.':'Узоры переходят друг в друга на пересечениях лент.';$('widthOut').textContent=$('width').value+' %'; $('fieldName').textContent=classic()?'Архив':backgrounds[backgroundFor(+$('seed').value)]
  $('modeExplain').textContent=modeInfo[mode]
  let idx=recipes.findIndex(([,d,values])=>tuneKeys.every((id,i)=>id==='back'||$(id).value===String(values[i])))
@@ -2294,6 +2317,7 @@ function makeFeatures(a){
 }
 function validEntry(e){
  if(!e||!e.config||!Number.isInteger(e.config.mode)||e.config.mode<0||e.config.mode>5)return false
+ if(e.config.bgDensity===undefined)e.config.bgDensity='100'
  if(e.config.join===undefined){e.config.join='apart';e.config.width='60'}
  if(e.config.blend===undefined)e.config.blend='old'
  if(e.config.blend==='old'&&+e.config.subject>=28)return false
@@ -2405,4 +2429,52 @@ function suggestedSeed(start){
 let resizeTimer
 addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{if(!busy&&cnv){preview();view()}},130)})
 new p5(p=>{P=p;p.setup=()=>{p.pixelDensity(1);cnv=p.createCanvas(640,640).parent('stage').elt;p.noLoop();render()}})
+</script>
+<script>
+(()=>{
+ const status=document.getElementById('offlineStatus'),install=document.getElementById('installApp'),info=document.getElementById('installHelp')
+ const standalone=()=>window.matchMedia('(display-mode: standalone)').matches||navigator.standalone
+ let promptEvent
+ function installed(){install.hidden=true;info.textContent='Приложение установлено.'}
+ if(standalone())installed()
+ window.addEventListener('beforeinstallprompt',e=>{
+   e.preventDefault();promptEvent=e
+   if(!standalone())install.hidden=false
+ })
+ install.onclick=async()=>{
+   if(!promptEvent)return
+   const e=promptEvent;promptEvent=null;install.hidden=true
+   await e.prompt()
+   if((await e.userChoice).outcome==='accepted')installed()
+ }
+ window.addEventListener('appinstalled',installed)
+ if(location.protocol==='file:'){
+   status.textContent='Для установки откройте сайт через HTTPS.'
+   return
+ }
+ if(!('serviceWorker' in navigator)||!isSecureContext){
+   status.textContent='Нет доступа к офлайн-кэшу. Проверьте HTTPS и настройки браузера.'
+   return
+ }
+ let updating=false
+ function update(){
+   updating=true
+   status.textContent='Обновление готово. Закройте все окна «Завитка» и откройте приложение снова.'
+ }
+ navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).then(reg=>{
+   if(reg.waiting)update()
+   reg.addEventListener('updatefound',()=>{
+     const worker=reg.installing
+     worker?.addEventListener('statechange',()=>{
+       if(worker.state==='installed'&&navigator.serviceWorker.controller)update()
+       if(worker.state==='redundant'&&!reg.active)status.textContent='Не удалось сохранить файлы. Обновите страницу с интернетом.'
+     })
+   })
+   return navigator.serviceWorker.ready
+ }).then(async reg=>{
+   if(reg.scope!==new URL('./',location.href).href)throw Error('scope')
+   if(!updating)status.textContent='Готово к работе без интернета'
+ }).catch(()=>{status.textContent='Офлайн-кэш недоступен. Проверьте подключение и перезагрузите страницу.'})
+})()
+
 </script></html>
